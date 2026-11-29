@@ -322,12 +322,13 @@ function App() {
               <Route path="*" element={<Navigate to="/fondo-tiempo" replace />} />
             </Route>
 
-            {/* Módulo Principal: Gestión Global de Usuarios/Carreras */}
-            <Route path="/usuarios" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} />}>
+            {/* Módulo Principal: Gestión Global de Usuarios/Carreras. Solo superusuario y Director
+                (las mismas herramientas que ofrece el panel de módulos). */}
+            <Route path="/usuarios" element={<RutaPorRol roles={['director']}><SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} /></RutaPorRol>}>
               <Route index element={<AnimatedRoute><GestionUsuarios user={user} /></AnimatedRoute>} />
             </Route>
 
-            <Route path="/carreras" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} />}>
+            <Route path="/carreras" element={<RutaPorRol roles={['director']}><SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} /></RutaPorRol>}>
               <Route index element={<AnimatedRoute><ListaCarreras /></AnimatedRoute>} />
             </Route>
 

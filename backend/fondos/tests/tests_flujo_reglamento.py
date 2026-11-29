@@ -300,7 +300,9 @@ class FaltantesDeLosFlujosTests(BaseFlujo):
         listadas = listadas.get('results', listadas) if isinstance(listadas, dict) else listadas
         self.assertEqual([c['tipo_actividad'] for c in listadas if c['materia'] == materia_civil.pk], ['clases_aula'])
 
-    def test_el_informe_trae_la_planificacion_como_parte_i(self):
+    def test_el_informe_es_solo_lo_que_redacta_el_docente_sin_tablas(self):
+        # Como el informe de ejemplo de la carrera (2024): carta con lo que el docente redacta por
+        # unidad y las conclusiones; ninguna tabla armada con las horas del fondo.
         import io
         from docx import Document
         self._estado('en_ejecucion')
@@ -308,20 +310,64 @@ class FaltantesDeLosFlujosTests(BaseFlujo):
             docente_id=self.fondo.docente_id, fondo=self.fondo, categoria='investigacion',
             tipo_actividad='participacion_iic_cis', titulo_actividad='Instituto', horas=40, creado_por=self.dueno,
         )])
-        self.client.force_authenticate(self.dueno)
+        self._presentar_informe(date(2026, 11, 20))
 
         word = self.client.get(f'/api/fondos-tiempo/{self.fondo.pk}/word-informe/')
         self.assertEqual(word.status_code, status.HTTP_200_OK)
         documento = Document(io.BytesIO(b''.join(word.streaming_content) if word.streaming else word.content))
         textos = [p.text for p in documento.paragraphs]
-        self.assertIn('PARTE I: PLANIFICACIÓN', textos)
-        self.assertIn('PARTE II: EJECUCIÓN', textos)
+        self.assertNotIn('PARTE I: PLANIFICACIÓN', textos)
+        self.assertNotIn('PARTE II: EJECUCIÓN', textos)
         celdas = [celda.text for tabla in documento.tables for fila in tabla.rows for celda in fila.cells]
-        self.assertIn('Investigación', celdas)
-        self.assertIn('40', celdas)
+        self.assertNotIn('Investigación', celdas)
+        self.assertIn('Dicté mis materias.', ' '.join(textos))
 
         pdf = self.client.get(f'/api/fondos-tiempo/{self.fondo.pk}/pdf-informe/')
         self.assertEqual(pdf.status_code, status.HTTP_200_OK)
+
+    def _lineas_pdf_fondo(self, fondo):
+        """Líneas "texto ..... N Hrs/Sem" de la cabecera del PDF del fondo (texto, valor)."""
+        from fondos.utils import pdf_generator
+        with mock.patch.object(pdf_generator, '_linea_con_leader', wraps=pdf_generator._linea_con_leader) as linea:
+            pdf_generator.FondoPDFGenerator.generar_reporte_individual(fondo)
+        return [(llamada.args[0], llamada.args[1]) for llamada in linea.call_args_list]
+
+    def test_la_materia_de_otro_paralelo_no_se_repite_por_sus_sub_actividades(self):
+        calendario = CalendarioAcademico.objects.get(carrera=self.carrera, gestion=2026, periodo='2')
+        materia = Materia.objects.create(nombre='Programación I', sigla='PRO-PAR', carrera=self.carrera, semestre=1,
+                                         horas_teoricas=4, horas_practicas=4)
+        comunes = dict(docente_id=self.fondo.docente_id, fondo=self.fondo, categoria='academica', materia=materia,
+                       calendario=calendario, creado_por=self.dueno)
+        CargaHoraria.objects.bulk_create([
+            CargaHoraria(tipo_actividad='clases_aula', paralelo='B', horas=160, **comunes),
+            CargaHoraria(tipo_actividad='preparacion_temas', titulo_actividad='Preparación de temas', horas=40, **comunes),
+        ])
+
+        nombres = [texto for texto, valor in self._lineas_pdf_fondo(self.fondo) if texto.startswith('Programación I')]
+        self.assertEqual(nombres, ['Programación I - B'])
+
+    def test_el_docente_con_cargo_figura_con_su_cargo_a_tiempo_completo(self):
+        import io
+        from docx import Document
+        AsignacionCarrera.objects.create(user=self.jefe, carrera=self.carrera, rol='docente')
+        docente_jefe = self.crear_docente('JEFEDOC', usuario=self.jefe, dedicacion='horario_40')
+        AsignacionCarrera.objects.filter(user=self.jefe, rol='docente').update(docente=docente_jefe)
+        PerfilUsuario.objects.filter(user=self.jefe).update(docente=docente_jefe)
+        fondo = FondoTiempo.objects.create(docente=docente_jefe, carrera=self.carrera, gestion=2026)
+        forzar_campos(FondoTiempo.objects.filter(pk=fondo.pk), estado='en_ejecucion')
+
+        # Informe de gestión: la misma dedicación (lo usa la tabla de cumplimiento por docente).
+        from fondos.utils.informe_texto import dedicacion_con_cargo
+        self.assertEqual(dedicacion_con_cargo(fondo), 'Jefe(a) de Estudios (T.C.) + docencia Horario 40 hrs/mes')
+        self.assertEqual(dedicacion_con_cargo(self.fondo), 'Horario 40 hrs/mes')
+        # Cabecera del fondo: el cargo es su tiempo completo (las 40 h/sem del cálculo).
+        self.assertIn(('Jefe(a) de Estudios (T.C.) + docencia Horario 40 hrs/mes', '40 Hrs/Sem'), self._lineas_pdf_fondo(fondo))
+        # Informe: "en mi calidad de Jefe(a) de Estudios a Tiempo Completo (T.C.) y docente ...".
+        self.client.force_authenticate(self.superuser)
+        word = self.client.get(f'/api/fondos-tiempo/{fondo.pk}/word-informe/')
+        self.assertEqual(word.status_code, status.HTTP_200_OK)
+        texto = ' '.join(p.text for p in Document(io.BytesIO(b''.join(word.streaming_content) if word.streaming else word.content)).paragraphs)
+        self.assertIn('en mi calidad de Jefe(a) de Estudios a Tiempo Completo (T.C.) y docente con dedicación a Horario 40 hrs/mes', texto)
 
     def test_el_jefe_registra_el_informe_del_docente_sin_cuenta(self):
         sin_cuenta = self.crear_docente('SININFORME')

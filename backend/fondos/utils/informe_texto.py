@@ -86,6 +86,39 @@ def dedicacion_docente(fondo):
     return (vinculo.get_dedicacion_display(), _ABREVIATURA_DEDICACION.get(vinculo.dedicacion, ''))
 
 
+# Cargo de gestión del docente en la carrera del fondo. Con cargo, el fondo es de 40 h/sem
+# (el cargo es su tiempo completo) y la docencia va dentro, a tiempo horario
+# (models.horas_semanales_contractuales). Si tiene más de uno, manda el de mayor jerarquía.
+_CARGOS_GESTION_ORDEN = ('director', 'jefe_estudios', 'iiisyp')
+_CARGO_GESTION_TEXTO = {
+    'director': 'Director(a) de Carrera',
+    'jefe_estudios': 'Jefe(a) de Estudios',
+    'iiisyp': 'Responsable del I.I.S. y P.',
+}
+
+
+def rol_cargo_gestion(fondo):
+    """'director', 'jefe_estudios', 'iiisyp' o '' según el cargo del docente en la carrera del fondo."""
+    if not (fondo.docente and fondo.carrera):
+        return ''
+    from fondos.models import roles_del_docente_en_carrera
+    roles = roles_del_docente_en_carrera(fondo.docente, fondo.carrera)
+    return next((rol for rol in _CARGOS_GESTION_ORDEN if rol in roles), '')
+
+
+def texto_cargo_gestion(rol):
+    return _CARGO_GESTION_TEXTO.get(rol, '')
+
+
+def dedicacion_con_cargo(fondo):
+    """Dedicación para los documentos (PDF del fondo, informe de gestión). Con cargo:
+    'Jefe(a) de Estudios (T.C.) + docencia Horario 40 hrs/mes', que cuadra con las 40 h/sem
+    del cálculo; sin cargo, la dedicación del vínculo ('Tiempo Completo', 'Horario 24 hrs/mes')."""
+    texto, _abreviatura = dedicacion_docente(fondo)
+    cargo = texto_cargo_gestion(rol_cargo_gestion(fondo))
+    return f'{cargo} (T.C.) + docencia {texto}' if cargo and texto else texto
+
+
 def _siglas_facultad(nombre_facultad):
     conectores = {'de', 'del', 'y', 'la', 'el', 'los', 'las', 'en'}
     palabras = [p for p in (nombre_facultad or '').split() if p.lower() not in conectores]
@@ -187,6 +220,15 @@ def construir_defaults_informe(fondo):
 
     abreviatura_texto = f' ({dedicacion_abrev})' if dedicacion_abrev else ''
     dedicacion_intro = dedicacion_texto or 'Tiempo Completo'
+    # Con cargo: el cargo es su tiempo completo y la docencia va dentro, a tiempo horario.
+    cargo_gestion = texto_cargo_gestion(rol_cargo_gestion(fondo))
+    if cargo_gestion:
+        calidad_html = (
+            f'en mi calidad de {escape(cargo_gestion)} a Tiempo Completo (T.C.) y docente con dedicación a '
+            f'{escape(dedicacion_intro)}{abreviatura_texto}'
+        )
+    else:
+        calidad_html = f'en mi calidad de docente con dedicación a {escape(dedicacion_intro)}{abreviatura_texto}'
 
     # La facultad sale de la carrera del fondo (no siempre es Ingeniería y Tecnología).
     facultad = fondo.carrera.facultad if fondo.carrera else None
@@ -201,7 +243,7 @@ def construir_defaults_informe(fondo):
     saludo_intro_html = (
         '<p>Señor Director:</p>'
         '<p>En cumplimiento al Reglamento de Control y Distribución del tiempo de la Docencia de la U.A.B.J.B., '
-        f'en mi calidad de docente con dedicación a {escape(dedicacion_intro)}{abreviatura_texto}, dicto '
+        f'{calidad_html}, dicto '
         f'{asignaturas} y de acuerdo a la planificación presentada al inicio de la gestión académica para '
         f'las 7 unidades de medida establecidas, es que, al culminar la gestión {escape(gestion_texto)} paso a '
         'informar lo siguiente:</p>'
@@ -229,14 +271,3 @@ def construir_defaults_informe(fondo):
         'firma_cargo': cargo_firma,
         'firma_email': email_docente or '',
     }
-
-
-def planificacion_por_unidad(fondo):
-    """Parte I del informe (como en los informes reales de la carrera, 2024): las horas
-    planificadas del fondo por unidad del Art. 12. Devuelve ([(unidad, horas, %)], total)."""
-    from django.db.models import Sum
-    from fondos.models import UNIDADES_FONDO
-    por_unidad = dict(fondo.cargas.order_by().values_list('categoria').annotate(total=Sum('horas')))
-    horas = [(nombre, int(round(float(por_unidad.get(unidad) or 0)))) for unidad, nombre in UNIDADES_FONDO]
-    total = sum(valor for _nombre, valor in horas)
-    return [(nombre, valor, round(valor * 100 / total, 1) if total else 0) for nombre, valor in horas], total

@@ -227,6 +227,9 @@ function DetalleFondo() {
 
       if (err.response?.status === 401) {
         setError('Sesión expirada. Por favor, inicia sesión nuevamente.');
+      } else if ([403, 404].includes(err.response?.status)) {
+        // La API no muestra fondos fuera del alcance del rol (ej. el fondo de otro docente).
+        setError('No tienes acceso a este fondo.');
       } else {
         setError('Error al cargar el detalle del fondo');
       }

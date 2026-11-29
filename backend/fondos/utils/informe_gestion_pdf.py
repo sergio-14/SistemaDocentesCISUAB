@@ -24,7 +24,7 @@ from reportlab.platypus import HRFlowable, KeepTogether, Paragraph, SimpleDocTem
 from fondos.models import (
     TIPOS_ACTIVIDAD_CURSO, TIPOS_ACTIVIDAD_PROYECTO, UNIDADES_FONDO, CargaHoraria, FondoTiempo, InformeFondo,
 )
-from fondos.utils.informe_texto import dedicacion_docente, fecha_larga_es, nombre_director
+from fondos.utils.informe_texto import dedicacion_con_cargo, fecha_larga_es, nombre_director
 from fondos.utils.pdf_generator import _capitalizar
 
 NEGRO = colors.HexColor('#0f172a')
@@ -93,7 +93,8 @@ def datos_informe_gestion(carrera, gestion):
     filas = [
         {
             'docente': fondo.docente.nombre_completo if fondo.docente else 'Sin docente',
-            'dedicacion': dedicacion_docente(fondo)[0] or '-',
+            # Con cargo: "Jefe(a) de Estudios (T.C.) + docencia Horario ...", como sus horas efectivas.
+            'dedicacion': dedicacion_con_cargo(fondo) or '-',
             'estado': fondo.get_estado_display(),
             'horas_efectivas': fondo.horas_efectivas or 0,
             'horas_asignadas': fondo.asignado or 0,

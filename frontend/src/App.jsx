@@ -323,11 +323,11 @@ function App() {
             </Route>
 
             {/* Módulo Principal: Gestión Global de Usuarios/Carreras */}
-            <Route path="/usuarios" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro />}>
+            <Route path="/usuarios" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} />}>
               <Route index element={<AnimatedRoute><GestionUsuarios user={user} /></AnimatedRoute>} />
             </Route>
 
-            <Route path="/carreras" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro />}>
+            <Route path="/carreras" element={<SimpleLayout theme={theme} setTheme={setTheme} soloClaro user={user} onLogout={handleLogout} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} onProfileUpdate={handleProfileUpdate} />}>
               <Route index element={<AnimatedRoute><ListaCarreras /></AnimatedRoute>} />
             </Route>
 

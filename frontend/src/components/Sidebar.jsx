@@ -21,7 +21,9 @@ import { useActiveRole } from '../contexts/activeRole';
 // grosor del trazo se fija una vez para todo el menú.
 const TRAZO = 1.75;
 
-function Sidebar({ user, collapsed: collapsedEscritorio, setCollapsed, esMovil = false, menuMovilAbierto = false, onCerrarMenuMovil, onProfileUpdate }) {
+// secciones (opcional): [{ titulo, items: [{ path, icon, label }] }] para usar el mismo menú en
+// otras páginas (Usuarios y Carreras); sin ella, el menú de Fondo de Tiempo.
+function Sidebar({ user, collapsed: collapsedEscritorio, setCollapsed, esMovil = false, menuMovilAbierto = false, onCerrarMenuMovil, onProfileUpdate, secciones }) {
   // En el celular el menú se abre siempre completo; el modo contraído es solo de escritorio.
   const collapsed = collapsedEscritorio && !esMovil;
   const location = useLocation();
@@ -39,7 +41,7 @@ function Sidebar({ user, collapsed: collapsedEscritorio, setCollapsed, esMovil =
   const fullName = `${currentUser?.first_name || ''} ${currentUser?.last_name || ''}`.trim() || currentUser?.username;
 
   const isActive = (path) => {
-    if (path === '/fondo-tiempo') {
+    if (path === '/fondo-tiempo' || path === '/') {
       return location.pathname === path;
     }
     return location.pathname.startsWith(path);
@@ -145,7 +147,39 @@ function Sidebar({ user, collapsed: collapsedEscritorio, setCollapsed, esMovil =
 
         {/* --- 2. NAVEGACIÓN PRINCIPAL (CON SCROLL) --- */}
         <nav className="flex-1 py-3 overflow-y-auto">
-          {/* Sección Principal */}
+          {secciones ? (
+            <div className={`mb-6 ${collapsed ? 'space-y-1.5 px-4' : 'space-y-1.5 px-3'}`}>
+              {secciones.map((seccion, indice) => (
+                <div key={seccion.titulo} className="space-y-1.5">
+                  {!collapsed && (
+                    <div className={`text-xs font-semibold text-blue-400 mb-2 px-4 uppercase tracking-wider ${indice > 0 ? 'mt-5' : ''}`}>
+                      {seccion.titulo}
+                    </div>
+                  )}
+                  {seccion.items.map((item) => (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      title={item.label}
+                      className={`group flex items-center gap-3 w-full transition-all duration-300 rounded-2xl ${
+                        collapsed ? 'justify-center h-12' : 'px-4 py-2.5'
+                      } ${
+                        isActive(item.path)
+                          ? 'bg-white text-blue-900 shadow-sm'
+                          : 'text-blue-200 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <item.icon className="w-5 h-5 flex-shrink-0" strokeWidth={TRAZO} />
+                      {!collapsed && (
+                        <span className="font-medium text-sm whitespace-nowrap">{item.label}</span>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+          /* Sección Principal */
           <div className="mb-6">
             {!collapsed && (
               <h3 className="px-7 text-xs font-semibold uppercase tracking-wider mb-2 text-blue-400">
@@ -204,7 +238,7 @@ function Sidebar({ user, collapsed: collapsedEscritorio, setCollapsed, esMovil =
               )}
             </div>
           </div>
-
+          )}
         </nav>
 
         {/* --- 3. PIE DE PÁGINA CON BOTÓN "ATRÁS" --- */}

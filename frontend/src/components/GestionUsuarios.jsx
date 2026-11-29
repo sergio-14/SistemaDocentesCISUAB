@@ -1323,66 +1323,10 @@ const initialData = {
     )
   );
 
-  return (
-    <div className="min-h-screen bg-azulado-100 text-slate-800">
-      <div className="w-full max-w-[92rem] mx-auto px-3 sm:px-4 md:px-8 pt-16 md:pt-20 pb-6 space-y-4">
-        {/* Bloque 1: encabezado con la acción y, al lado, el total (como el dashboard de fondos) */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className={`${BLOQUE} p-5 sm:p-6 flex flex-col`}>
-            <div className="flex flex-1 flex-col gap-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-50 to-azulado-200 ring-1 ring-inset ring-azulado-300 text-blue-900 items-center justify-center flex-shrink-0">
-                  <UsuariosIcon className="w-7 h-7" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                    Cuentas y permisos del sistema
-                  </p>
-                  <h2 className="text-2xl sm:text-3xl font-bold text-blue-900">Usuarios</h2>
-                </div>
-              </div>
-              {puedeGestionarUsuarios() && (
-                <button data-escritura
-                  type="button"
-                  onClick={handleToggleCreateForm}
-                  className={`${BOTON} w-full sm:w-auto sm:self-end mt-auto px-5 py-2.5 bg-blue-900 hover:bg-blue-950 text-white shadow-sm`}
-                >
-                  <MasIcon className="w-5 h-5" />
-                  <span>Nuevo Usuario</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-3xl bg-gradient-to-br from-blue-900 to-blue-950 text-white p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_4px_14px_rgba(30,58,138,0.25)]">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-blue-200">Usuarios</p>
-                {esSuperuserActual && (
-                  <p key={selectedCarrera || 'todas'} className="animate-campo-entrada mt-1.5 text-sm font-semibold text-white leading-snug line-clamp-2">
-                    {nombreCarreraFiltro || 'Todas las carreras'}
-                  </p>
-                )}
-              </div>
-              <span className="text-5xl font-bold tabular-nums leading-none">
-                <NumeroAnimado valor={usuariosCarrera.length} />
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-blue-100 tabular-nums">
-                <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
-                <NumeroAnimado valor={totalActivosUsuarios} singular="activo" plural="activos" />
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-blue-100 tabular-nums">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                <NumeroAnimado valor={usuariosCarrera.length - totalActivosUsuarios} singular="inactivo" plural="inactivos" />
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bloque 2: búsqueda, carrera (solo superusuario), huérfanos y vista */}
-        <div className={`${BLOQUE} p-3 flex flex-wrap items-center gap-2 sm:gap-3`}>
+  // Búsqueda, carrera (solo superusuario), huérfanos y vista. En la lista va como cabecera
+  // del mismo bloque que las filas; en tarjetas, sola encima de ellas.
+  const barraHerramientas = (
+        <div className="p-3 flex flex-wrap items-center gap-2 sm:gap-3">
           <CampoBusqueda value={searchTerm} onChange={setSearchTerm} placeholder="Buscar por nombre o C.I." />
           {(esSuperuserActual || hayOrfanos || showOnlyOrphans) && (
             <FiltroMenu
@@ -1411,14 +1355,90 @@ const initialData = {
           )}
           <SelectorVista vista={vista} onCambiar={cambiarVista} className="ml-auto" />
         </div>
+  );
+
+  const sinResultados = (
+    <div className="p-10 sm:p-12 text-center">
+      <h3 className="text-xl font-bold text-slate-800 mb-2">
+        {usuarios.length > 0 ? 'No hay usuarios que coincidan' : 'No hay usuarios registrados'}
+      </h3>
+      <p className="text-slate-600">
+        {usuarios.length > 0 ? 'Prueba con otro nombre o C.I.' : 'Crea el primer usuario del sistema.'}
+      </p>
+    </div>
+  );
+
+  const totalInactivosUsuarios = usuariosCarrera.length - totalActivosUsuarios;
+
+  return (
+    <div className="min-h-full px-3 sm:px-4 md:px-8 py-4 md:py-6 space-y-4 text-slate-800">
+        {/* Bloque 1: encabezado con la acción y, al lado, el total en su propio bloque (como el Dashboard de Fondos) */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className={`${BLOQUE} p-5 sm:p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-5">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-50 to-azulado-200 ring-1 ring-inset ring-azulado-300 text-blue-900 items-center justify-center flex-shrink-0">
+                  <UsuariosIcon className="w-7 h-7" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+                    Cuentas y permisos del sistema
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-blue-900">Usuarios</h2>
+                  {esSuperuserActual && (
+                    <p key={selectedCarrera || 'todas'} className="animate-campo-entrada mt-1 text-sm text-slate-600">
+                      {nombreCarreraFiltro || 'Todas las carreras'}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {puedeGestionarUsuarios() && (
+                <button data-escritura
+                  type="button"
+                  onClick={handleToggleCreateForm}
+                  className={`${BOTON} w-full sm:w-auto px-5 py-2.5 bg-blue-900 hover:bg-blue-950 text-white shadow-sm`}
+                >
+                  <MasIcon className="w-5 h-5" />
+                  <span>Nuevo Usuario</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-3xl bg-gradient-to-br from-blue-900 to-blue-950 text-white p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_4px_14px_rgba(30,58,138,0.25)]">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-200">Total usuarios</p>
+                <p className="mt-1.5 text-sm font-semibold text-white">usuarios registrados</p>
+              </div>
+              <span className="text-5xl font-bold tabular-nums leading-none">
+                <NumeroAnimado valor={usuariosCarrera.length} />
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-blue-100 tabular-nums">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
+                <NumeroAnimado valor={totalActivosUsuarios} singular="activo" plural="activos" />
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-blue-100 tabular-nums">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                <NumeroAnimado valor={totalInactivosUsuarios} singular="inactivo" plural="inactivos" />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bloque 2: búsqueda, filtros y vista */}
+        <div className={BLOQUE}>{barraHerramientas}</div>
 
         {/* Bloque 3: usuarios en tarjetas o en lista (15 por página en lista y 9 en tarjetas) */}
         <div ref={listaRef} className="scroll-mt-4" />
-        {usuariosFiltrados.length > 0 ? (
-          vista === 'lista' ? (
+        {vista === 'lista' || usuariosFiltrados.length === 0 ? (
+          <div className={`${BLOQUE} overflow-hidden`}>
+            {usuariosFiltrados.length === 0 ? sinResultados : (
             // Cuadrícula en vez de <table>: el CSS del módulo POA da estilo a todas las tablas.
-            <div key={`lista-${claveVista}`} className={`${BLOQUE} overflow-hidden`}>
-              <div className={`hidden xl:grid ${columnasLista} items-center gap-6 px-5 py-3 bg-azulado-100 text-xs font-medium text-slate-500 [border-bottom:1px_solid_#B8C9E1]`}>
+            <div key={`lista-${claveVista}`}>
+              <div className={`hidden xl:grid ${columnasLista} items-center gap-6 px-5 py-3 bg-azulado-100 text-xs font-medium text-slate-600 [border-bottom:1px_solid_#B8C9E1]`}>
                 <span>Usuario</span>
                 <span>C.I.</span>
                 {esSuperuserActual && <span>Carrera</span>}
@@ -1459,7 +1479,10 @@ const initialData = {
                 })}
               </div>
             </div>
-          ) : (
+            )}
+          </div>
+        ) : (
+          <>
             <div key={`tarjetas-${claveVista}`} className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {usuariosPagina.map((usuario, indice) => {
                 const inactivo = usuario.is_active === false && !usuario.is_superuser;
@@ -1510,20 +1533,10 @@ const initialData = {
                 );
               })}
             </div>
-          )
-        ) : (
-          <div className={`${BLOQUE} p-10 sm:p-12 text-center`}>
-            <h3 className="text-xl font-bold text-slate-800 mb-2">
-              {usuarios.length > 0 ? 'No hay usuarios que coincidan' : 'No hay usuarios registrados'}
-            </h3>
-            <p className="text-slate-600">
-              {usuarios.length > 0 ? 'Prueba con otro nombre o C.I.' : 'Crea el primer usuario del sistema.'}
-            </p>
-          </div>
+          </>
         )}
 
         <Paginacion paginaActual={paginaActual} totalPaginas={totalPaginas} onCambiar={irAPagina} />
-      </div>
 
       {/* MODAL DE CREACIÓN DE USUARIO */}
       {isCreating && (

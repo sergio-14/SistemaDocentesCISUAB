@@ -1425,8 +1425,8 @@ function ListaCarreras() {
   };
 
   return (
-    <div className="min-h-screen bg-azulado-100 text-slate-800">
-      <div className="w-full max-w-[92rem] mx-auto px-3 sm:px-4 md:px-8 pt-16 md:pt-20 pb-6 space-y-4">
+    <div className="min-h-full text-slate-800">
+      <div className="w-full px-3 sm:px-4 md:px-8 py-4 md:py-6 space-y-4">
         {/* Bloque 1: encabezado con la acción y, al lado, el total (como el dashboard de fondos) */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className={`${BLOQUE} p-5 sm:p-6 flex flex-col`}>

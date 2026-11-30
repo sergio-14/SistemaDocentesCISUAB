@@ -9,6 +9,7 @@ import { useActiveRole } from '../contexts/activeRole';
 import RuedaOpciones from './common/RuedaOpciones';
 import { CalendarioFlotante } from './common/CalendarioFecha';
 import ModalCentrado from './common/ModalCentrado';
+import ModalConfirmar from './common/ModalConfirmar';
 import PanelDesplegable from './common/PanelDesplegable';
 import { cascada } from '../utils/cascada';
 import NumeroAnimado from './common/NumeroAnimado';
@@ -726,7 +727,6 @@ function ListaCalendarios() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [calendarioToDelete, setCalendarioToDelete] = useState(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteImpact, setDeleteImpact] = useState({
     loading: false,
     cargas_horarias: 0,
@@ -1298,7 +1298,6 @@ function ListaCalendarios() {
   const closeDeleteModal = () => {
     setShowDeleteModal(false);
     setCalendarioToDelete(null);
-    setDeleteConfirmText('');
     setDeleteImpact({
       loading: false,
       cargas_horarias: 0,
@@ -1337,7 +1336,6 @@ function ListaCalendarios() {
 
       if (deps.can_delete) {
         setCalendarioToDelete(calendario);
-        setDeleteConfirmText('');
         setDeleteImpact({
           loading: false,
           cargas_horarias: deps.cargas_horarias || 0,
@@ -1358,11 +1356,6 @@ function ListaCalendarios() {
   const confirmarEliminar = async () => {
     if (!calendarioToDelete) return;
 
-    const calendarioLabel = `${calendarioToDelete?.gestion || ''} - ${calendarioToDelete?.periodo_display || ''}`;
-    if (deleteConfirmText !== calendarioLabel) {
-      toast.error('Debes escribir exactamente el nombre del calendario para confirmar');
-      return;
-    }
 
     const existeEnEstado = calendarios.some((cal) => cal.id === calendarioToDelete.id);
     if (!existeEnEstado) {
@@ -1940,55 +1933,18 @@ function ListaCalendarios() {
         </ModalCentrado>
       )}
 
-      {/* Modal de Confirmación de Eliminación */}
-      {showDeleteModal && (
-        <ModalCentrado onClose={closeDeleteModal}>
-          <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-            <div className="px-6 pt-6">
-              <h4 className="text-xl font-bold text-red-700">Confirmar eliminación</h4>
-              <p className="mt-1 text-sm text-slate-600">
-                Se eliminará el calendario <strong className="text-slate-900">{calendarioToDelete?.gestion} - {calendarioToDelete?.periodo_display}</strong> de forma permanente.
-              </p>
-            </div>
-            <div className="px-6 py-4 space-y-3 text-sm">
-              <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                Acción irreversible: <strong>se perderá el periodo y sus fechas de referencia para este calendario.</strong>
-              </div>
-              <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sky-900">
-                Dependencias actuales: {deleteImpact.cargas_horarias} cargas horarias.
-              </div>
-              <div>
-                <label className={LABEL_CAMPO}>
-                  Escribe el nombre exacto del calendario para habilitar la eliminación:
-                </label>
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  placeholder={`${calendarioToDelete?.gestion || ''} - ${calendarioToDelete?.periodo_display || ''}`}
-                  className={`${CAMPO} ring-1 ring-azulado-300 focus:ring-2 focus:ring-red-400/50 !bg-azulado-100`}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-6 pb-6">
-              <button
-                type="button"
-                onClick={closeDeleteModal}
-                className={`${BOTON} px-5 py-2.5 text-slate-700 hover:bg-azulado-200`}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={confirmarEliminar}
-                disabled={deleteConfirmText !== `${calendarioToDelete?.gestion || ''} - ${calendarioToDelete?.periodo_display || ''}`}
-                className={`${BOTON} px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-500`}
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </ModalCentrado>
+      {/* Confirmación de eliminación: la confirmación común, sin escribir el nombre. */}
+      {showDeleteModal && calendarioToDelete && (
+        <ModalConfirmar
+          tono="peligro"
+          etiqueta="Calendario Académico"
+          titulo="Eliminar calendario"
+          mensaje={<>Se eliminará de forma permanente el calendario <strong className="text-slate-900">{calendarioToDelete.gestion} - {calendarioToDelete.periodo_display}</strong>.</>}
+          textoAccion="Eliminar"
+          textoTrabajando="Eliminando..."
+          onConfirmar={confirmarEliminar}
+          onCancelar={closeDeleteModal}
+        />
       )}
 
       {showDependencyWarningModal && calendarioToDelete && (

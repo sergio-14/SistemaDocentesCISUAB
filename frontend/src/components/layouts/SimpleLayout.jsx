@@ -50,6 +50,16 @@ const SimpleLayout = ({
         setMenuMovilAbierto(false);
     }, [location.pathname]);
 
+    // Como en FondoTiempoLayout: los modales (ModalCentrado) se centran a la derecha del sidebar.
+    const anchoSidebar = esMovil ? '0rem' : (sidebarCollapsed ? '5rem' : '18rem');
+    useEffect(() => {
+        if (!soloClaro) return undefined;
+        document.documentElement.style.setProperty('--fondo-sidebar-width', anchoSidebar);
+        return () => {
+            document.documentElement.style.removeProperty('--fondo-sidebar-width');
+        };
+    }, [soloClaro, anchoSidebar]);
+
     if (soloClaro) {
         // "Panel de módulos" (/) no se marca como página abierta.
         const secciones = SECCIONES_ADMINISTRACION;

@@ -633,7 +633,6 @@ function ListaDocentes() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [docenteToDelete, setDocenteToDelete] = useState(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   // State for inline creation form
   const [isCreating, setIsCreating] = useState(false);
@@ -1596,22 +1595,16 @@ function ListaDocentes() {
 
   const eliminarDocente = (docente) => {
     setDocenteToDelete(docente);
-    setDeleteConfirmText('');
     setShowDeleteModal(true);
   };
 
   const closeDeleteModal = () => {
     setShowDeleteModal(false);
     setDocenteToDelete(null);
-    setDeleteConfirmText('');
   };
 
   const confirmarEliminar = async () => {
     if (!docenteToDelete) return;
-    if (deleteConfirmText !== docenteToDelete.nombre_completo) {
-      toast.error('Debes escribir exactamente el nombre del docente para confirmar');
-      return;
-    }
     try {
       await api.delete(`/docentes/${docenteToDelete.id}/`);
       toast.success('Docente eliminado correctamente');
@@ -2658,53 +2651,18 @@ function ListaDocentes() {
         />
       )}
 
-      {/* Confirmación de eliminación: el mismo diseño que en Carreras y Calendario. */}
-      {showDeleteModal && (
-        <ModalCentrado onClose={closeDeleteModal}>
-          <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-            <div className="px-6 pt-6">
-              <h4 className="text-xl font-bold text-red-700">Confirmar eliminación</h4>
-              <p className="mt-1 text-sm text-slate-600">
-                Se eliminará el docente <strong className="text-slate-900">{docenteToDelete?.nombre_completo}</strong> del sistema de forma permanente.
-              </p>
-            </div>
-            <div className="px-6 py-4 space-y-3 text-sm">
-              <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                Acción irreversible: <strong>el docente perderá su acceso definitivamente.</strong>
-              </div>
-              <div>
-                <label className={LABEL_CAMPO}>
-                  Escribe el nombre exacto del docente para habilitar la eliminación:
-                </label>
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  placeholder={docenteToDelete?.nombre_completo || ''}
-                  spellCheck={false}
-                  className={`${CAMPO} ring-1 ring-azulado-300 focus:ring-2 focus:ring-red-400/50 !bg-azulado-100`}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-6 pb-6">
-              <button
-                type="button"
-                onClick={closeDeleteModal}
-                className={`${BOTON} px-5 py-2.5 text-slate-700 hover:bg-azulado-200`}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={confirmarEliminar}
-                disabled={deleteConfirmText !== (docenteToDelete?.nombre_completo || '')}
-                className={`${BOTON} px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-500`}
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </ModalCentrado>
+      {/* Confirmación de eliminación: la confirmación común, sin escribir el nombre. */}
+      {showDeleteModal && docenteToDelete && (
+        <ModalConfirmar
+          tono="peligro"
+          etiqueta="Docentes"
+          titulo="Eliminar docente"
+          mensaje={<>Se eliminará de forma permanente el docente <strong className="text-slate-900">{docenteToDelete.nombre_completo}</strong>.</>}
+          textoAccion="Eliminar"
+          textoTrabajando="Eliminando..."
+          onConfirmar={confirmarEliminar}
+          onCancelar={closeDeleteModal}
+        />
       )}
     </div>
   );

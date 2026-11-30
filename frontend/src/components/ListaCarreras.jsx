@@ -685,7 +685,6 @@ function ListaCarreras() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [carreraToDelete, setCarreraToDelete] = useState(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteImpact, setDeleteImpact] = useState({ detalle: [], detail: '' });
   const [showDependencyWarningModal, setShowDependencyWarningModal] = useState(false);
   // Si la carrera ya tiene datos académicos (materias, fondos, informes, docentes o
@@ -1105,7 +1104,6 @@ function ListaCarreras() {
     if (!carrera?.id) return;
     setShowModal(false);
     setIsViewMode(false);
-    setDeleteConfirmText('');
     try {
       const response = await api.get(`/carreras/${carrera.id}/dependencias/`);
       const deps = response.data || {};
@@ -1125,16 +1123,11 @@ function ListaCarreras() {
   const closeDeleteModal = () => {
     setShowDeleteModal(false);
     setCarreraToDelete(null);
-    setDeleteConfirmText('');
     setDeleteImpact({ detalle: [], detail: '' });
   };
 
   const confirmarEliminar = async () => {
     if (!carreraToDelete) return;
-    if (deleteConfirmText !== carreraToDelete.nombre) {
-      toast.error('Debes escribir exactamente el nombre de la carrera para confirmar');
-      return;
-    }
     try {
       await api.delete(`/carreras/${carreraToDelete.id}/`);
       toast.success('Carrera eliminada correctamente');
@@ -1733,55 +1726,18 @@ function ListaCarreras() {
       {/* Edición de la carrera */}
       {showModal && carreraSeleccionada && !isViewMode && <ModalCentrado>{formularioCarrera(true)}</ModalCentrado>}
 
-      {/* Confirmación de eliminación */}
-      {showDeleteModal && (
-        <ModalCentrado onClose={closeDeleteModal}>
-          <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-            <div className="px-6 pt-6">
-              <h4 className="text-xl font-bold text-red-700">Confirmar eliminación</h4>
-              <p className="mt-1 text-sm text-slate-600">
-                Se eliminará la carrera <strong className="text-slate-900">{carreraToDelete?.nombre}</strong>. No tiene datos asociados.
-              </p>
-            </div>
-            <div className="px-6 py-4 space-y-3 text-sm">
-              <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                Acción irreversible: <strong>la carrera se eliminará definitivamente.</strong>
-              </div>
-              <div>
-                <label htmlFor="confirmar-eliminar-carrera" className="block text-xs font-semibold text-slate-700 mb-1.5 pl-1">
-                  Escribe el nombre exacto de la carrera para habilitar la eliminación:
-                </label>
-                <input
-                  id="confirmar-eliminar-carrera"
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  placeholder={carreraToDelete?.nombre || ''}
-                  className="w-full h-11 px-4 rounded-full text-sm text-slate-800 placeholder:text-slate-500 outline-none ring-1 ring-inset ring-azulado-300 focus:ring-2 focus:ring-red-400/50 !bg-azulado-100"
-                  style={{ border: 'none' }}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-6 pb-6">
-              <button
-                type="button"
-                onClick={closeDeleteModal}
-                autoFocus
-                className={`${BOTON} px-5 py-2.5 text-slate-700 hover:bg-azulado-200`}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={confirmarEliminar}
-                disabled={deleteConfirmText !== (carreraToDelete?.nombre || '')}
-                className={`${BOTON} px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-500`}
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        </ModalCentrado>
+      {/* Confirmación de eliminación: la confirmación común, sin escribir el nombre. */}
+      {showDeleteModal && carreraToDelete && (
+        <ModalConfirmar
+          tono="peligro"
+          etiqueta="Carreras"
+          titulo="Eliminar carrera"
+          mensaje={<>Se eliminará de forma permanente la carrera <strong className="text-slate-900">{carreraToDelete.nombre}</strong>.</>}
+          textoAccion="Eliminar"
+          textoTrabajando="Eliminando..."
+          onConfirmar={confirmarEliminar}
+          onCancelar={closeDeleteModal}
+        />
       )}
 
       {/* No se puede eliminar: tiene datos asociados */}

@@ -64,7 +64,6 @@ const MateriaList = () => {
     const [busqueda, setBusqueda] = useState('');
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [materiaToDelete, setMateriaToDelete] = useState(null);
-    const [deleteConfirmText, setDeleteConfirmText] = useState('');
     // Tarjetas o lista, como en el dashboard (15 por página en lista y 9 en tarjetas).
     const [vista, setVista] = useState(() => {
         try {
@@ -141,22 +140,16 @@ const MateriaList = () => {
 
     const handleDelete = (materia) => {
         setMateriaToDelete(materia);
-        setDeleteConfirmText('');
         setShowDeleteModal(true);
     };
 
     const closeDeleteModal = () => {
         setShowDeleteModal(false);
         setMateriaToDelete(null);
-        setDeleteConfirmText('');
     };
 
     const confirmarEliminar = async () => {
         if (!materiaToDelete) return;
-        if (deleteConfirmText !== materiaToDelete.nombre) {
-            toast.error('Debes escribir exactamente el nombre de la materia para confirmar');
-            return;
-        }
         try {
             await api.delete(`/materias/${materiaToDelete.id}/`);
             setMaterias(materias.filter(m => m.id !== materiaToDelete.id));
@@ -497,52 +490,18 @@ const MateriaList = () => {
                 />
             </div>
 
-            {/* Confirmación de eliminación */}
-            {showDeleteModal && (
-                <ModalCentrado onClose={closeDeleteModal}>
-                    <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-                        <div className="px-6 pt-6">
-                            <h4 className="text-xl font-bold text-red-700">Confirmar eliminación</h4>
-                            <p className="mt-1 text-sm text-slate-600">
-                                Se eliminará la materia <strong className="text-slate-900">{materiaToDelete?.nombre}</strong> de forma permanente.
-                            </p>
-                        </div>
-                        <div className="px-6 py-4 space-y-3 text-sm">
-                            <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                                Acción irreversible: <strong>la materia quedará eliminada definitivamente.</strong>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1.5 pl-1">
-                                    Escribe el nombre exacto de la materia para habilitar la eliminación:
-                                </label>
-                                <input
-                                    type="text"
-                                    value={deleteConfirmText}
-                                    onChange={(e) => setDeleteConfirmText(e.target.value)}
-                                    placeholder={materiaToDelete?.nombre || ''}
-                                    className="w-full h-11 px-4 rounded-full text-sm text-slate-800 placeholder:text-slate-500 outline-none ring-1 ring-inset ring-azulado-300 focus:ring-2 focus:ring-red-400/50 !bg-azulado-100"
-                                />
-                            </div>
-                        </div>
-                        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 px-6 pb-6">
-                            <button
-                                type="button"
-                                onClick={closeDeleteModal}
-                                className={`${BOTON} px-5 py-2.5 text-slate-700 hover:bg-azulado-200`}
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                type="button"
-                                onClick={confirmarEliminar}
-                                disabled={deleteConfirmText !== (materiaToDelete?.nombre || '')}
-                                className={`${BOTON} px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-500`}
-                            >
-                                Eliminar
-                            </button>
-                        </div>
-                    </div>
-                </ModalCentrado>
+            {/* Confirmación de eliminación: la confirmación común, sin escribir el nombre. */}
+            {showDeleteModal && materiaToDelete && (
+              <ModalConfirmar
+                tono="peligro"
+                etiqueta="Materias"
+                titulo="Eliminar materia"
+                mensaje={<>Se eliminará de forma permanente la materia <strong className="text-slate-900">{materiaToDelete.nombre}</strong>.</>}
+                textoAccion="Eliminar"
+                textoTrabajando="Eliminando..."
+                onConfirmar={confirmarEliminar}
+                onCancelar={closeDeleteModal}
+              />
             )}
             <Outlet />
         </div>

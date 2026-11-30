@@ -1825,6 +1825,15 @@ html.sin-elevacion-poa button:active {
 
 .modal-centrado-fondo {
   animation: modalFondoEntrada 150ms ease-out backwards;
+  /* Cubre toda la pantalla (también el sidebar); la ventana se centra a la derecha del sidebar
+     con el mismo margen que a la derecha (0.75rem, 1.5rem desde sm). */
+  padding-left: calc(var(--fondo-sidebar-width, 0px) + 0.75rem);
+}
+
+@media (min-width: 640px) {
+  .modal-centrado-fondo {
+    padding-left: calc(var(--fondo-sidebar-width, 0px) + 1.5rem);
+  }
 }
 
 .modal-centrado-ventana[data-estado='midiendo'] {

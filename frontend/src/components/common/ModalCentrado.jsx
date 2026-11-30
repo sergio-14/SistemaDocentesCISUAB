@@ -42,8 +42,9 @@ function animarSalida(fondo) {
 }
 
 // Modal del módulo de Fondo de Tiempo: se monta en <body> para que la animación de
-// entrada de la página (que usa transform) no lo encierre, y cubre solo el área a la
-// derecha del sidebar (--fondo-sidebar-width) con el fondo empañado.
+// entrada de la página (que usa transform) no lo encierre. El fondo empañado cubre toda la
+// pantalla, también el sidebar (no se puede usar mientras el modal está abierto), y la
+// ventana se centra en el área a la derecha del sidebar (--fondo-sidebar-width).
 //
 // El fondo se oscurece enseguida; la ventana espera invisible a que su contenido deje de
 // cambiar de tamaño (tope de 350 ms) y entra una sola vez con su tamaño final. Si después
@@ -107,8 +108,7 @@ function ModalCentrado({ children, onClose }) {
   return createPortal(
     <div
       ref={fondoRef}
-      className="modal-centrado-fondo fixed top-0 right-0 bottom-0 z-[60] flex overflow-y-auto bg-blue-950/30 backdrop-blur-sm p-3 sm:p-6"
-      style={{ left: 'var(--fondo-sidebar-width, 0px)' }}
+      className="modal-centrado-fondo fixed inset-0 z-[60] flex overflow-y-auto bg-blue-950/30 backdrop-blur-sm py-3 pr-3 sm:py-6 sm:pr-6"
       onMouseDown={(e) => {
         if (onClose && e.target === e.currentTarget) onClose();
       }}

@@ -727,13 +727,6 @@ function ListaCalendarios() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [calendarioToDelete, setCalendarioToDelete] = useState(null);
-  const [deleteImpact, setDeleteImpact] = useState({
-    loading: false,
-    cargas_horarias: 0,
-    failed: false,
-    detail: '',
-  });
-  const [showDependencyWarningModal, setShowDependencyWarningModal] = useState(false);
 
   const [showToggleModal, setShowToggleModal] = useState(false);
   const [calendarioToToggle, setCalendarioToToggle] = useState(null);
@@ -1284,26 +1277,13 @@ function ListaCalendarios() {
   };
 
   const openDependencyWarning = (calendario, impactData, customDetail) => {
-    setCalendarioToDelete(calendario);
-    setDeleteImpact({
-      loading: false,
-      cargas_horarias: impactData?.cargas_horarias || 0,
-      fondos_gestion: impactData?.fondos_gestion || 0,
-      failed: false,
-      detail: customDetail || '',
-    });
-    setShowDependencyWarningModal(true);
+    // No se puede eliminar: el motivo va en un toast, sin ventana.
+    toast.error(customDetail || `No se puede eliminar el calendario ${calendario?.gestion} - ${calendario?.periodo_display}: tiene ${impactData?.cargas_horarias || 0} cargas horarias y ${impactData?.fondos_gestion || 0} fondos de la gestión.`);
   };
 
   const closeDeleteModal = () => {
     setShowDeleteModal(false);
     setCalendarioToDelete(null);
-    setDeleteImpact({
-      loading: false,
-      cargas_horarias: 0,
-      failed: false,
-      detail: '',
-    });
   };
 
   const confirmarToggleActivo = async () => {
@@ -1329,28 +1309,9 @@ function ListaCalendarios() {
 
   const eliminarCalendario = async (calendario) => {
     if (!calendario?.id) return;
-
-    try {
-      const response = await api.get(`/calendarios/${calendario.id}/dependencias/`);
-      const deps = response.data || {};
-
-      if (deps.can_delete) {
-        setCalendarioToDelete(calendario);
-        setDeleteImpact({
-          loading: false,
-          cargas_horarias: deps.cargas_horarias || 0,
-          failed: false,
-          detail: '',
-        });
-        setShowDeleteModal(true);
-        return;
-      }
-
-      openDependencyWarning(calendario, deps, deps.detalle);
-    } catch (err) {
-      console.error('Error verificando dependencias del calendario:', err);
-      toast.error('No se pudo verificar dependencias del calendario. Intenta nuevamente.');
-    }
+    // Siempre se pregunta primero; si no se puede eliminar, al confirmar se avisa en un toast.
+    setCalendarioToDelete(calendario);
+    setShowDeleteModal(true);
   };
 
   const confirmarEliminar = async () => {
@@ -1365,6 +1326,13 @@ function ListaCalendarios() {
     }
 
     try {
+      const { data: deps } = await api.get(`/calendarios/${calendarioToDelete.id}/dependencias/`);
+      if (!deps?.can_delete) {
+        const calendario = calendarioToDelete;
+        closeDeleteModal();
+        openDependencyWarning(calendario, deps || {}, deps?.detalle);
+        return;
+      }
       await api.delete(`/calendarios/${calendarioToDelete.id}/`);
 
       // Sincronización inmediata de UI para evitar doble borrado sobre un elemento ya eliminado.
@@ -1947,35 +1915,6 @@ function ListaCalendarios() {
         />
       )}
 
-      {showDependencyWarningModal && calendarioToDelete && (
-        <ModalCentrado onClose={() => setShowDependencyWarningModal(false)}>
-          <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-            <div className="px-6 pt-6">
-              <h4 className="text-xl font-bold text-red-700">No se puede eliminar</h4>
-              <p className="mt-1 text-sm text-slate-600">
-                {deleteImpact.detail || `No se puede eliminar el calendario ${calendarioToDelete.gestion}-${calendarioToDelete.periodo_display} porque aún tiene dependencias vinculadas.`}
-              </p>
-            </div>
-            <div className="px-6 py-4 space-y-3 text-sm">
-              <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                Dependencias detectadas: {deleteImpact.cargas_horarias} cargas horarias, {deleteImpact.fondos_gestion || 0} fondos de la gestión sin otro calendario.
-              </div>
-              <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sky-900">
-                Para eliminar este calendario, primero debes mover o eliminar manualmente sus registros asociados.
-              </div>
-            </div>
-            <div className="flex justify-end px-6 pb-6">
-              <button
-                type="button"
-                onClick={() => setShowDependencyWarningModal(false)}
-                className={`${BOTON} px-5 py-2.5 bg-blue-900 hover:bg-blue-950 text-white`}
-              >
-                Entendido
-              </button>
-            </div>
-          </div>
-        </ModalCentrado>
-      )}
     </div>
   );
 }

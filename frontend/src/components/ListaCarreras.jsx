@@ -685,8 +685,6 @@ function ListaCarreras() {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [carreraToDelete, setCarreraToDelete] = useState(null);
-  const [deleteImpact, setDeleteImpact] = useState({ detalle: [], detail: '' });
-  const [showDependencyWarningModal, setShowDependencyWarningModal] = useState(false);
   // Si la carrera ya tiene datos académicos (materias, fondos, informes, docentes o
   // calendarios), su identidad (nombre, código, facultad, resolución y fecha) no se
   // puede cambiar. null = sin datos académicos.
@@ -1092,43 +1090,36 @@ function ListaCarreras() {
   };
 
   const openDependencyWarning = (carrera, impactData, customDetail) => {
-    setCarreraToDelete(carrera);
-    setDeleteImpact({
-      detalle: Array.isArray(impactData?.detalle) ? impactData.detalle : [],
-      detail: customDetail || '',
-    });
-    setShowDependencyWarningModal(true);
+    // No se puede eliminar: el motivo va en un toast, sin ventana.
+    const datos = (Array.isArray(impactData?.detalle) ? impactData.detalle : [])
+      .map((item) => `${item.etiqueta}: ${item.cantidad}`).join(', ');
+    toast.error(customDetail || `No se puede eliminar la carrera ${carrera?.nombre || ''}: tiene datos asociados${datos ? ` (${datos})` : ''}.`);
   };
 
   const eliminarCarrera = async (carrera) => {
     if (!carrera?.id) return;
     setShowModal(false);
     setIsViewMode(false);
-    try {
-      const response = await api.get(`/carreras/${carrera.id}/dependencias/`);
-      const deps = response.data || {};
-      if (deps.can_delete) {
-        setCarreraToDelete(carrera);
-        setDeleteImpact({ detalle: [], detail: '' });
-        setShowDeleteModal(true);
-        return;
-      }
-      openDependencyWarning(carrera, deps);
-    } catch (err) {
-      console.error('Error verificando dependencias de carrera:', err);
-      toast.error('No se pudo verificar dependencias de la carrera. Intenta nuevamente.');
-    }
+    // Siempre se pregunta primero; si no se puede eliminar, al confirmar se avisa en un toast.
+    setCarreraToDelete(carrera);
+    setShowDeleteModal(true);
   };
 
   const closeDeleteModal = () => {
     setShowDeleteModal(false);
     setCarreraToDelete(null);
-    setDeleteImpact({ detalle: [], detail: '' });
   };
 
   const confirmarEliminar = async () => {
     if (!carreraToDelete) return;
     try {
+      const { data: deps } = await api.get(`/carreras/${carreraToDelete.id}/dependencias/`);
+      if (!deps?.can_delete) {
+        const carrera = carreraToDelete;
+        closeDeleteModal();
+        openDependencyWarning(carrera, deps || {});
+        return;
+      }
       await api.delete(`/carreras/${carreraToDelete.id}/`);
       toast.success('Carrera eliminada correctamente');
       setCarreras((prev) => prev.filter((carrera) => carrera.id !== carreraToDelete.id));
@@ -1738,47 +1729,6 @@ function ListaCarreras() {
           onConfirmar={confirmarEliminar}
           onCancelar={closeDeleteModal}
         />
-      )}
-
-      {/* No se puede eliminar: tiene datos asociados */}
-      {showDependencyWarningModal && carreraToDelete && (
-        <ModalCentrado onClose={() => setShowDependencyWarningModal(false)}>
-          <div className="w-full max-w-lg rounded-3xl bg-azulado-50 ring-1 ring-azulado-300 shadow-2xl">
-            <div className="px-6 pt-6">
-              <h4 className="text-xl font-bold text-red-700">No se puede eliminar</h4>
-              <p className="mt-1 text-sm text-slate-600">
-                La carrera <strong className="text-slate-900">{carreraToDelete.nombre}</strong> tiene datos asociados.
-              </p>
-            </div>
-            <div className="px-6 py-4 space-y-3 text-sm">
-              {deleteImpact.detalle.length > 0 ? (
-                <ul className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800 list-disc list-inside space-y-0.5">
-                  {deleteImpact.detalle.map((item) => (
-                    <li key={item.clave}>{item.etiqueta}: <strong>{item.cantidad}</strong></li>
-                  ))}
-                </ul>
-              ) : (
-                deleteImpact.detail && (
-                  <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-red-800">
-                    {deleteImpact.detail}
-                  </div>
-                )
-              )}
-              <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sky-900">
-                Si la carrera ya no se usa, desactívala: sus datos quedan como histórico de solo lectura.
-              </div>
-            </div>
-            <div className="flex justify-end px-6 pb-6">
-              <button
-                type="button"
-                onClick={() => setShowDependencyWarningModal(false)}
-                className={`${BOTON} px-5 py-2.5 bg-blue-900 hover:bg-blue-950 text-white`}
-              >
-                Entendido
-              </button>
-            </div>
-          </div>
-        </ModalCentrado>
       )}
 
       {/* Campo de texto largo en grande */}

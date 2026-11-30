@@ -1605,6 +1605,13 @@ function ListaDocentes() {
 
   const confirmarEliminar = async () => {
     if (!docenteToDelete) return;
+    // Siempre se pregunta primero; con fondos, cargas o saldos, al confirmar se avisa en un toast.
+    if (docenteToDelete.tiene_registros) {
+      const nombre = docenteToDelete.nombre_completo;
+      closeDeleteModal();
+      toast.error(`No se puede eliminar a ${nombre}: tiene fondos, cargas o saldos registrados.`);
+      return;
+    }
     try {
       await api.delete(`/docentes/${docenteToDelete.id}/`);
       toast.success('Docente eliminado correctamente');
@@ -1769,10 +1776,8 @@ function ListaDocentes() {
             </button>
             <button
               type="button"
-              onClick={() => !info.bloqueoEliminar && eliminarDocente(docente)}
-              disabled={info.bloqueoEliminar}
+              onClick={() => eliminarDocente(docente)}
               className={`${BOTON} bg-red-400 hover:bg-red-500 text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-400`}
-              title={info.bloqueoEliminar ? 'No se puede eliminar: el docente tiene fondos, cargas o saldos' : 'Eliminar'}
             >
               <FaTrash size={13} />
               <span>Eliminar</span>

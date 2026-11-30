@@ -641,12 +641,19 @@ const initialData = {
     setShowToggleModal(true);
   };
 
+  // No se puede eliminar (tiene datos registrados): el motivo va en un toast, sin ventana.
+  const avisarNoSePuedeEliminar = (usuario, datos) => {
+    const lista = (datos?.detalle || []).map((item) => `${item.etiqueta}: ${item.cantidad}`).join(', ');
+    toast.error(`No se puede eliminar a ${usuario.username}: tiene datos registrados${lista ? ` (${lista})` : ''}. Desactívelo en su lugar.`);
+  };
+
   // Antes de confirmar se pregunta al backend si el usuario tiene datos registrados.
   const handleEliminar = async (usuario) => {
     if (verificandoEliminarId) return;
     setVerificandoEliminarId(usuario.id);
     try {
       const { data } = await api.get(`/usuarios/${usuario.id}/dependencias/`);
+      // Siempre se pregunta primero; con datos registrados, al confirmar se avisa en un toast.
       setEliminacion({ usuario, datos: data || {} });
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'No se pudo verificar si el usuario tiene datos registrados.'));
@@ -656,13 +663,19 @@ const initialData = {
   };
 
   const confirmarEliminar = async () => {
-    const { usuario } = eliminacion;
+    const { usuario, datos } = eliminacion;
+    if (datos?.tiene_datos) {
+      setEliminacion(null);
+      avisarNoSePuedeEliminar(usuario, datos);
+      return;
+    }
     try {
       await api.delete(`/usuarios/${usuario.id}/`);
     } catch (err) {
       // Datos registrados que aparecieron mientras tanto: se muestra el aviso.
       if (err.response?.status === 409 && err.response.data?.dependencias) {
-        setEliminacion({ usuario, datos: err.response.data.dependencias });
+        setEliminacion(null);
+        avisarNoSePuedeEliminar(usuario, err.response.data.dependencias);
         return;
       }
       throw new Error(getApiErrorMessage(err, 'No se pudo eliminar el usuario.'));
@@ -1818,17 +1831,7 @@ const initialData = {
       )}
 
       {/* Confirmación de eliminación */}
-      {eliminacion && (eliminacion.datos.tiene_datos ? (
-        <ModalConfirmar
-          key={`no-${eliminacion.usuario.id}`}
-          informativo
-          etiqueta="Usuarios"
-          titulo="No se puede eliminar"
-          mensaje={<><strong className="text-slate-900">{eliminacion.usuario.username}</strong> tiene datos registrados. Desactívelo en su lugar.</>}
-          detalle={(eliminacion.datos.detalle || []).map((item) => `${item.etiqueta}: ${item.cantidad}`)}
-          onCancelar={() => setEliminacion(null)}
-        />
-      ) : (
+      {eliminacion && (
         <ModalConfirmar
           key={`si-${eliminacion.usuario.id}`}
           tono="peligro"
@@ -1844,7 +1847,7 @@ const initialData = {
           onConfirmar={confirmarEliminar}
           onCancelar={() => setEliminacion(null)}
         />
-      ))}
+      )}
 
       {/* Usuario creado: credenciales para pasárselas al docente. */}
       {credencialesCreadas && (

@@ -2,7 +2,6 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
 import { useActiveRole } from '../contexts/activeRole';
-import AvisoCarreraInactiva from './common/AvisoCarreraInactiva';
 import AvisoFichaDocentePendiente from './common/AvisoFichaDocentePendiente';
 import useSinElevacionPoa from '../utils/useSinElevacionPoa';
 import useModoClaro from '../utils/useModoClaro';
@@ -116,7 +115,6 @@ const FondoTiempoLayout = ({
                     <span className="text-sm font-semibold">Fondo de Tiempo</span>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto bg-azulado-100 lg:rounded-l-[2rem]">
-                    <AvisoCarreraInactiva className="sticky top-0 z-30 mx-4 mt-4 md:mx-8" />
                     <AvisoFichaDocentePendiente className="mx-4 mt-4 md:mx-8" />
                     {/* Las rutas anidadas (ListaFondos, DetalleFondo, etc.) se renderizarán aquí */}
                     <Outlet />

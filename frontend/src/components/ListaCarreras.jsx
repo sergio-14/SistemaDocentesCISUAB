@@ -1280,12 +1280,6 @@ function ListaCarreras() {
 
         <form onSubmit={editar ? handleUpdateSubmit : handleCreateSubmit} noValidate>
           <div className="p-4 sm:p-6 space-y-5">
-            {editar && reactivandoCarrera && (
-              <div className="rounded-2xl bg-red-50 ring-1 ring-inset ring-red-200 px-4 py-3 text-sm text-red-800">
-                Esta carrera está desactivada y es de solo lectura, también para el superusuario.
-                Primero reactívala con el interruptor del logo y pulsa Actualizar; después podrás editar el resto.
-              </div>
-            )}
             {identidadFija && (
               <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">
                 Esta carrera ya tiene datos académicos ({identidadBloqueada.map((item) => `${item.etiqueta}: ${item.cantidad}`).join(', ')}).

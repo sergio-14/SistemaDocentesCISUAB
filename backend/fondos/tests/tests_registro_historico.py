@@ -136,6 +136,15 @@ class RegistroHistoricoTests(BaseFlujo):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(self._puede(self.director))
 
+    def test_no_si_el_fondo_esta_archivado(self):
+        # Ni el superusuario: un fondo archivado no está entre los que se registran (404);
+        # primero se restaura.
+        forzar_campos(FondoTiempo.objects.filter(pk=self.fondo.pk), archivado=True)
+        response = self._registrar(self.superuser)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.fondo.refresh_from_db()
+        self.assertEqual(self.fondo.estado, 'borrador')
+
     def test_no_si_el_fondo_esta_incompleto(self):
         response = self._registrar(self.director, completo=False)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

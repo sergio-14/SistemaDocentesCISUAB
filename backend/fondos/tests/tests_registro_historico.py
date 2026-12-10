@@ -16,6 +16,7 @@ from rest_framework import status
 from fondos.models import AsignacionCarrera, FondoTiempo, InformeFondo
 from fondos.views import FondoTiempoViewSet
 from .tests_flujo_reglamento import BaseFlujo
+from .utilidades import forzar_campos
 
 HOY = date(2027, 1, 20)  # la gestión 2026 ya terminó (último calendario: 15/12/2026)
 
@@ -150,6 +151,18 @@ class RegistroHistoricoTests(BaseFlujo):
             self.assertFalse(self._puede(usuario), usuario.username)
         self.fondo.refresh_from_db()
         self.assertEqual(self.fondo.estado, 'borrador')
+
+    def test_el_director_no_ve_ni_restaura_el_borrador_archivado(self):
+        # Ve el borrador de la gestión terminada para registrarlo, pero no si está archivado:
+        # ese lo restaura la Jefatura de Estudios.
+        forzar_campos(FondoTiempo.objects.filter(pk=self.fondo.pk), archivado=True)
+        self.client.force_authenticate(self.director)
+        with mock.patch('django.utils.timezone.localdate', return_value=HOY):
+            detalle = self.client.get(f'/api/fondos-tiempo/{self.fondo.pk}/')
+            restaurar = self.client.post(f'/api/fondos-tiempo/{self.fondo.pk}/restaurar/')
+        self.assertEqual(detalle.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(restaurar.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(FondoTiempo.objects.get(pk=self.fondo.pk).archivado)
 
     def test_el_fondo_del_director_lo_registra_solo_el_superusuario(self):
         docente_director = self.crear_docente('DIRECTOR', usuario=self.director)

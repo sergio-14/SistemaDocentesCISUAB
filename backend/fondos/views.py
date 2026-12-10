@@ -1462,12 +1462,13 @@ class CalendarioAcademicoViewSet(CarreraInactivaSoloLecturaMixin, viewsets.Model
 def _sin_borradores_ajenos_para_director(queryset, user, perfil):
     """El Director no ve los fondos en borrador de su carrera hasta que se presentan
     (botón "Presentar al Director"); el suyo propio sí. También ve los de una gestión que ya
-    terminó: esos los registra él como finalizados (registro histórico)."""
+    terminó, sin archivar: esos los registra él como finalizados (registro histórico). Los
+    borradores archivados no los ve (los restaura la Jefatura de Estudios)."""
     if user.is_superuser or not perfil or perfil.rol != 'director':
         return queryset
     calendarios = CalendarioAcademico.objects.filter(carrera_id=OuterRef('carrera_id'), gestion=OuterRef('gestion'))
     gestion_terminada = Exists(calendarios) & ~Exists(calendarios.filter(fecha_fin__gte=timezone.localdate()))
-    excluir = Q(estado='borrador') & ~gestion_terminada
+    excluir = Q(estado='borrador') & ~(gestion_terminada & Q(archivado=False))
     propio = docente_del_usuario(user)
     if propio:
         excluir &= ~Q(docente=propio)

@@ -615,7 +615,10 @@ function DetalleFondo() {
   };
   const mostrarAccionesCarga = puedeGestionarCarga && fondoEditable;
 
-  const ocultarDetallePorBorradorDirector = esDirector && !esSuperAdmin && fondo.estado === 'borrador';
+  const borradorParaDirector = esDirector && !esSuperAdmin && fondo.estado === 'borrador';
+  // El borrador de una gestión ya terminada sí se muestra: el Director lo revisa y lo registra
+  // como finalizado (botón "Registrar fondo finalizado"). El chat sigue oculto en borrador.
+  const ocultarDetallePorBorradorDirector = borradorParaDirector && !fondo.puede_registrar_historico;
   // Tiempo en etapa: días desde la creación del fondo; con el informe evaluado, desde la
   // evaluación. Finalizado no cuenta: muestra la fecha en que se finalizó.
   const etapaFinalizada = fondo.estado === 'finalizado';
@@ -1440,7 +1443,7 @@ function DetalleFondo() {
           Superadmin, IISYP y el docente no lo ven. */}
       {/* El chat lo ven Dirección y Jefatura de la carrera, y quien escribe en él (el docente
           dueño y el superusuario cuando revisa el fondo de un Director). */}
-      {!ocultarDetallePorBorradorDirector && (esDirector || esJefeEstudios || fondo.puede_escribir_observaciones) && ReactDOM.createPortal(
+      {!borradorParaDirector && (esDirector || esJefeEstudios || fondo.puede_escribir_observaciones) && ReactDOM.createPortal(
         <div className="fixed bottom-[6.5rem] right-16 z-[9999]">
           <BotonFlotanteObservaciones
             ref={observacionesRef}

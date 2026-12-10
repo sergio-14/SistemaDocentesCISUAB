@@ -5,7 +5,7 @@ import { getFondoTiempoDetalle, getHistorialPorFondo, presentarFondoADirector, a
 import api from '../apis/api';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import toast from 'react-hot-toast';
-import { Check, Pencil as PencilIcon, Trash2 as TrashIcon, X as XIcon } from 'lucide-react';
+import { Check, FileText, Pencil as PencilIcon, Trash2 as TrashIcon, X as XIcon } from 'lucide-react';
 import { useActiveRole } from '../contexts/activeRole';
 import FormularioObservar from './FormularioObservar';
 import BotonFlotanteObservaciones from './BotonFlotanteObservaciones';
@@ -18,6 +18,7 @@ import FiltroUnidades from './fondos/FiltroUnidades';
 import Plegable from './fondos/Plegable';
 import ProgramaAnaliticoAccion from './fondos/ProgramaAnaliticoAccion';
 import DocumentoActividadAccion from './fondos/DocumentoActividadAccion';
+import ModalRegistroHistorico from './fondos/ModalRegistroHistorico';
 import { BLOQUE, BOTON, BOTON_DOCUMENTO, ORDEN_UNIDADES, colorUnidad, estadoVisibleFondo } from './fondos/estilosFondo';
 import { Avatar, BarraProgreso, EstadoPill, Etiqueta, EtiquetaFueraDePlazo } from './fondos/ElementosFondo';
 import { avisoDeEspera } from '../utils/avisoDeEspera';
@@ -107,6 +108,7 @@ function DetalleFondo() {
   // Art. 19: terminado el periodo sin informe, el revisor puede calificarlo "Incumplido".
   const [mostrarCalificarSinInforme, setMostrarCalificarSinInforme] = useState(false);
   const [mostrarModalFinalizar, setMostrarModalFinalizar] = useState(false);
+  const [mostrarRegistroHistorico, setMostrarRegistroHistorico] = useState(false);
   const [documentoDecanaturaFinal, setDocumentoDecanaturaFinal] = useState(null);
   // Carga que se corrige en su fila de la tabla: solo horas (y descripción en "Otros").
   // { id, horas, titulo, esOtros, error, guardando }
@@ -650,6 +652,7 @@ function DetalleFondo() {
                 <EstadoPill estado={estadoVisibleFondo(fondo)} />
                 {/* Arts. 15 y 18: presentado después de los plazos del calendario (no bloquea). */}
                 <EtiquetaFueraDePlazo vencidos={fondo.fuera_de_plazo} />
+                {fondo.registro_historico && <Etiqueta>Registro histórico</Etiqueta>}
                 <button
                   type="button"
                   onClick={() => setHistorialAbierto(true)}
@@ -1082,6 +1085,30 @@ function DetalleFondo() {
                     El docente no tiene cuenta en el sistema: Jefatura de Estudios elabora y presenta su fondo.
                   </p>
                 )}
+
+                {/* Gestión ya terminada: el fondo se registra finalizado con sus fechas reales. */}
+                {fondo.puede_registrar_historico && (
+                  <button
+                    onClick={() => setMostrarRegistroHistorico(true)}
+                    className={`${ACCION} bg-blue-900 hover:bg-blue-950 text-white`}
+                  >
+                    Registrar fondo finalizado
+                  </button>
+                )}
+
+                {/* Registro histórico: los PDF firmados del fondo y del informe. */}
+                {[['pdf_fondo_firmado', 'Fondo firmado'], ['pdf_informe_firmado', 'Informe firmado']].map(([campo, nombre]) => fondo[campo] && (
+                  <a
+                    key={campo}
+                    href={fondo[campo]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${ACCION} ${ACCION_BORDE}`}
+                  >
+                    <FileText className="h-4 w-4" />
+                    {nombre} (PDF)
+                  </a>
+                ))}
 
                 {/* Terminado el periodo sin informe: el revisor puede calificarlo "Incumplido" (Art. 19). */}
                 {fondo.puede_calificar_sin_informe && (
@@ -1529,6 +1556,17 @@ function DetalleFondo() {
             await cargarDetalle({ silencioso: true });
           }}
           onCancelar={() => setMostrarCambiarEvaluacion(false)}
+        />
+      )}
+
+      {fondo && mostrarRegistroHistorico && (
+        <ModalRegistroHistorico
+          fondo={fondo}
+          onRegistrado={async () => {
+            setMostrarRegistroHistorico(false);
+            await cargarDetalle({ silencioso: true });
+          }}
+          onCancelar={() => setMostrarRegistroHistorico(false)}
         />
       )}
 

@@ -12,7 +12,7 @@ from .models import Docente, DocenteCarrera, Carrera, FacultadCatalogo, Materia,
 from .role_context import get_active_assignment, get_active_careers_for_user, get_effective_profile, serialize_assignment
 from .permisos_fondo import (
     es_jefatura_del_fondo, es_revisor_del_fondo, jefatura_trabaja_el_fondo, puede_escribir_observaciones,
-    puede_resolver_observaciones, redacta_el_informe, trabaja_el_fondo,
+    puede_registrar_historico, puede_resolver_observaciones, redacta_el_informe, trabaja_el_fondo,
 )
 from .utils.informe_texto import construir_defaults_informe, CAMPOS_TEXTO_INFORME
 from .utils.informe_html import CAMPOS_HTML_RICO_INFORME, sanitizar_html_informe
@@ -4409,6 +4409,8 @@ class FondoTiempoDetalleSerializer(serializers.ModelSerializer):
     jefatura_trabaja_el_fondo = serializers.SerializerMethodField()
     # Art. 19: vencido el plazo sin informe, el revisor lo califica "Incumplido".
     puede_calificar_sin_informe = serializers.SerializerMethodField()
+    # Registro histórico: fondo de una gestión terminada que se registra ya finalizado.
+    puede_registrar_historico = serializers.SerializerMethodField()
     # El editor del informe se abre en solo lectura si es False.
     puede_editar_informe = serializers.SerializerMethodField()
     # Variantes de "Ejercicio del cargo" que el formulario de cargas ofrece.
@@ -4457,10 +4459,12 @@ class FondoTiempoDetalleSerializer(serializers.ModelSerializer):
             'puede_escribir_observaciones', 'puede_resolver_observaciones',
             'es_fondo_propio', 'es_fondo_de_director', 'documento_decanatura', 'documento_decanatura_informe',
             'finalizado_el', 'evaluado_el', 'calendarios_materias',
+            'registro_historico', 'pdf_fondo_firmado', 'pdf_informe_firmado', 'puede_registrar_historico',
         ]
         read_only_fields = [
             'estado', 'horas_efectivas',
             'fecha_aprobacion', 'fecha_validacion',
+            'registro_historico', 'pdf_fondo_firmado', 'pdf_informe_firmado',
         ]
     
     def get_total_asignado(self, obj):
@@ -4523,6 +4527,10 @@ class FondoTiempoDetalleSerializer(serializers.ModelSerializer):
     def get_jefatura_trabaja_el_fondo(self, obj):
         request = self.context.get('request')
         return bool(request and getattr(request, 'user', None) and jefatura_trabaja_el_fondo(request, obj))
+
+    def get_puede_registrar_historico(self, obj):
+        request = self.context.get('request')
+        return bool(request) and not obj.archivado and puede_registrar_historico(request, obj)
 
     def get_puede_calificar_sin_informe(self, obj):
         request = self.context.get('request')

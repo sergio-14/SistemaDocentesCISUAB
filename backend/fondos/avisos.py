@@ -89,6 +89,10 @@ def evento_de(historial):
     if historial.tipo_cambio == 'creacion':
         return 'fondo_creado'
     nuevo, anterior = historial.estado_nuevo, historial.estado_anterior
+    if nuevo == 'finalizado' and anterior == 'borrador':
+        # Registro histórico: un fondo de una gestión pasada cargado ya finalizado es un
+        # hecho pasado y no avisa a nadie, ni en tiempo real ni en /novedades/.
+        return None
     if nuevo == 'en_ejecucion':
         # A ejecución se llega al aprobar el fondo, al iniciarla (aprobados de antes) o
         # cuando el Director observa el informe.
@@ -201,6 +205,9 @@ def avisos_para_usuario(user, perfil, fondos_visibles, rol):
         fondo_tiempo__in=fondos_visibles,
         fecha__gte=timezone.now() - timedelta(days=DIAS_RECIENTES),
     ).exclude(usuario=user).exclude(
+        # Registro histórico: un fondo de una gestión pasada cargado ya finalizado no avisa.
+        fondo_tiempo__registro_historico=True,
+    ).exclude(
         id__in=AvisoVisto.objects.filter(usuario=user, rol=rol).values('historial_id'),
     ).select_related('fondo_tiempo__docente', 'fondo_tiempo__carrera')
 

@@ -62,7 +62,7 @@ from .serializers import (
 from .role_context import get_effective_profile, get_active_careers_for_user
 from .permisos_fondo import (
     es_docente_del_fondo, es_jefatura_del_fondo, puede_escribir_observaciones,
-    puede_resolver_observaciones, redacta_el_informe, trabaja_el_fondo,
+    puede_resolver_observaciones, redacta_el_informe, registra_fondo_historico, trabaja_el_fondo,
 )
 from .solo_lectura import CarreraInactivaSoloLecturaMixin as CarreraInactivaSoloLecturaBase
 from .models import (
@@ -1461,10 +1461,13 @@ class CalendarioAcademicoViewSet(CarreraInactivaSoloLecturaMixin, viewsets.Model
 
 def _sin_borradores_ajenos_para_director(queryset, user, perfil):
     """El Director no ve los fondos en borrador de su carrera hasta que se presentan
-    (botón "Presentar al Director"); el suyo propio sí."""
+    (botón "Presentar al Director"); el suyo propio sí. También ve los de una gestión que ya
+    terminó: esos los registra él como finalizados (registro histórico)."""
     if user.is_superuser or not perfil or perfil.rol != 'director':
         return queryset
-    excluir = Q(estado='borrador')
+    calendarios = CalendarioAcademico.objects.filter(carrera_id=OuterRef('carrera_id'), gestion=OuterRef('gestion'))
+    gestion_terminada = Exists(calendarios) & ~Exists(calendarios.filter(fecha_fin__gte=timezone.localdate()))
+    excluir = Q(estado='borrador') & ~gestion_terminada
     propio = docente_del_usuario(user)
     if propio:
         excluir &= ~Q(docente=propio)
@@ -2185,6 +2188,143 @@ class FondoTiempoViewSet(CarreraInactivaSoloLecturaMixin, viewsets.ModelViewSet)
         
         return Response({'message': 'Informe presentado exitosamente'})
 
+    def _error_para_presentar(self, fondo):
+        """Lo que falta para presentar el fondo ('' si está completo). Lo usan presentar-a-director
+        y el registro histórico (un fondo finalizado tuvo que estar completo)."""
+        # Art. 15 y 18: un programa analítico por materia y calendario de clases en aula.
+        # Arts. 14, 16, 17 y 20: el documento de cada proyecto o curso.
+        faltantes = fondo.programas_analiticos_faltantes() + fondo.documentos_actividad_faltantes()
+        if faltantes:
+            return '. '.join(faltantes) + '.'
+        # La suma de todas las unidades debe ser exactamente las horas efectivas.
+        total_unidades = Decimal(fondo.total_asignado)
+        horas_efectivas = Decimal(str(fondo.horas_efectivas or 0))
+        if horas_efectivas <= 0 or total_unidades != horas_efectivas:
+            return (
+                f'La suma de las unidades debe ser exactamente {horas_efectivas.normalize():f} horas '
+                f'(horas efectivas). Total actual: {total_unidades.normalize():f}.'
+            )
+        return ''
+
+    FECHAS_HISTORICO = (
+        ('fecha_presentacion', 'presentación del fondo'),
+        ('fecha_aprobacion', 'aprobación'),
+        ('fecha_informe', 'presentación del informe'),
+        ('fecha_finalizacion', 'finalización'),
+    )
+
+    @action(detail=True, methods=['post'], url_path='registrar-historico',
+            parser_classes=[MultiPartParser, FormParser, JSONParser])
+    @transaction.atomic
+    def registrar_historico(self, request, pk=None):
+        """Registro histórico: el fondo de una gestión que ya terminó se registra finalizado con
+        sus fechas reales, la evaluación del informe y los PDF firmados del fondo y del informe.
+        El plazo (Arts. 15 y 18) se mide con la presentación real y no se envían avisos: el
+        historial queda con la fecha de finalización real. Lo registra el superusuario o el
+        Director de la carrera (el fondo del Director, el superusuario)."""
+        fondo = self.get_object()
+        if not registra_fondo_historico(request, fondo):
+            raise PermissionDenied(
+                'Registra el fondo finalizado el Director de la carrera o el superusuario '
+                '(el fondo del Director, el superusuario); nadie su propio fondo.'
+            )
+        if fondo.estado != 'borrador':
+            return Response({'error': 'Solo se registra como finalizado un fondo en borrador.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        fin_gestion = fondo.fin_de_la_gestion()
+        hoy = timezone.localdate()
+        if not fin_gestion:
+            return Response({'error': f'Registre primero el calendario académico de la gestión {fondo.gestion}.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if fin_gestion >= hoy:
+            return Response({'error': (
+                f'La gestión {fondo.gestion} todavía no terminó (su último calendario termina el '
+                f'{fin_gestion:%d/%m/%Y}): este fondo se presenta y se revisa como de costumbre.'
+            )}, status=status.HTTP_400_BAD_REQUEST)
+        error = self._error_para_presentar(fondo)
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        errores, fechas = {}, {}
+        for campo, nombre in self.FECHAS_HISTORICO:
+            valor = str(request.data.get(campo) or '').strip()
+            try:
+                fechas[campo] = date.fromisoformat(valor)
+            except ValueError:
+                errores[campo] = f'Indique la fecha de {nombre}.'
+                continue
+            if fechas[campo] > hoy:
+                errores[campo] = f'La fecha de {nombre} no puede ser posterior a hoy.'
+            elif fechas[campo].year < fondo.gestion - 1:
+                errores[campo] = f'La fecha de {nombre} no corresponde a la gestión {fondo.gestion}.'
+        if not errores:
+            for (anterior, n_ant), (campo, nombre) in zip(self.FECHAS_HISTORICO, self.FECHAS_HISTORICO[1:]):
+                if fechas[campo] < fechas[anterior]:
+                    errores[campo] = f'La fecha de {nombre} no puede ser anterior a la de {n_ant}.'
+        cumplimiento = str(request.data.get('cumplimiento') or '').strip()
+        if cumplimiento not in dict(InformeFondo.CUMPLIMIENTO_CHOICES):
+            errores['cumplimiento'] = 'Elija la evaluación del informe.'
+        archivos = {}
+        for campo, nombre in (('pdf_fondo_firmado', 'del fondo'), ('pdf_informe_firmado', 'del informe')):
+            archivo = request.FILES.get(campo)
+            if not archivo:
+                errores[campo] = f'Adjunte el PDF firmado {nombre}.'
+            elif not _es_pdf(archivo):
+                errores[campo] = f'El PDF firmado {nombre} debe ser un archivo PDF.'
+            else:
+                archivos[campo] = archivo
+        if errores:
+            return Response(errores, status=status.HTTP_400_BAD_REQUEST)
+
+        def a_fecha_hora(dia):
+            return timezone.make_aware(datetime.combine(dia, datetime.min.time().replace(hour=12)))
+
+        fondo.estado = 'finalizado'
+        fondo.registro_historico = True
+        fondo.fecha_presentacion = a_fecha_hora(fechas['fecha_presentacion'])
+        fondo.fuera_de_plazo = fondo.plazos_vencidos(fechas['fecha_presentacion'])
+        fondo.fecha_aprobacion = fondo.fecha_inicio_ejecucion = a_fecha_hora(fechas['fecha_aprobacion'])
+        fondo.aprobado_por = request.user
+        fondo.fecha_informe = a_fecha_hora(fechas['fecha_informe'])
+        fondo.fecha_finalizacion = a_fecha_hora(fechas['fecha_finalizacion'])
+        for campo, archivo in archivos.items():
+            setattr(fondo, campo, archivo)
+        try:
+            fondo.save()
+        except DjangoValidationError as exc:
+            detail = getattr(exc, 'message_dict', None) or getattr(exc, 'messages', None) or str(exc)
+            transaction.set_rollback(True)
+            return self._validation_error_response(detail)
+
+        # El informe: su evaluación real y, si se cargó, su texto (el PDF firmado es la evidencia).
+        secciones = self._extraer_secciones_informe(request, fondo)
+        autor = fondo.docente.user if fondo.docente_id and fondo.docente.user_id else request.user
+        InformeFondo.objects.update_or_create(
+            fondo_tiempo=fondo, tipo='parcial',
+            defaults={
+                'elaborado_por': autor, 'estado': 'aprobado', 'cumplimiento': cumplimiento,
+                'evaluacion_director': str(request.data.get('evaluacion_director') or '').strip(),
+                'evaluado_por': request.user, 'fecha_evaluacion': fechas['fecha_finalizacion'],
+                **{campo: valor for campo, valor in secciones.items() if valor},
+            },
+        )
+        historial = HistorialFondo.objects.create(
+            fondo_tiempo=fondo, usuario=request.user, tipo_cambio='finalizacion',
+            estado_anterior='borrador', estado_nuevo='finalizado',
+            descripcion=(
+                f'Registro histórico de un fondo ya finalizado (gestión {fondo.gestion}): presentado el '
+                f'{fechas["fecha_presentacion"]:%d/%m/%Y}, aprobado el {fechas["fecha_aprobacion"]:%d/%m/%Y}, '
+                f'informe presentado el {fechas["fecha_informe"]:%d/%m/%Y} y finalizado el '
+                f'{fechas["fecha_finalizacion"]:%d/%m/%Y}. Evaluación: '
+                f'{dict(InformeFondo.CUMPLIMIENTO_CHOICES)[cumplimiento]}.'
+                + (' ' + '. '.join(fondo.textos_fuera_de_plazo()) + '.' if fondo.fuera_de_plazo else '')
+            ),
+        )
+        # Con la fecha real: es un hecho pasado y no genera avisos.
+        HistorialFondo.objects.filter(pk=historial.pk).update(fecha=fondo.fecha_finalizacion)
+        fondo.refresh_from_db()
+        return Response(FondoTiempoDetalleSerializer(fondo, context={'request': request}).data)
+
     @action(detail=True, methods=['patch'], url_path='presentar-a-director')
     def presentar_a_director(self, request, pk=None):
         """
@@ -2202,23 +2342,9 @@ class FondoTiempoViewSet(CarreraInactivaSoloLecturaMixin, viewsets.ModelViewSet)
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Art. 15 y 18: un programa analítico por materia y calendario de clases en aula.
-        # Arts. 14, 16, 17 y 20: el documento de cada proyecto o curso.
-        faltantes = fondo.programas_analiticos_faltantes() + fondo.documentos_actividad_faltantes()
-        if faltantes:
-            return Response({'error': '. '.join(faltantes) + '.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        # La suma de todas las unidades debe ser exactamente las horas efectivas.
-        total_unidades = Decimal(fondo.total_asignado)
-        horas_efectivas = Decimal(str(fondo.horas_efectivas or 0))
-        if horas_efectivas <= 0 or total_unidades != horas_efectivas:
-            return Response(
-                {'error': (
-                    f'La suma de las unidades debe ser exactamente {horas_efectivas.normalize():f} horas '
-                    f'(horas efectivas). Total actual: {total_unidades.normalize():f}.'
-                )},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        error = self._error_para_presentar(fondo)
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
 
         estado_anterior = fondo.estado
         if estado_anterior == 'observado':

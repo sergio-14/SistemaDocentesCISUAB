@@ -88,7 +88,8 @@ function ModalConfirmar({
       cancelar();
       return;
     }
-    if (event.key === 'Enter') {
+    // En un cuadro de texto Enter es un salto de línea.
+    if (event.key === 'Enter' && event.target?.tagName !== 'TEXTAREA') {
       event.preventDefault();
       confirmar();
       return;

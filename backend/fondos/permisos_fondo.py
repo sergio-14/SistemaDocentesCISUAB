@@ -73,6 +73,24 @@ def redacta_el_informe(request, fondo):
     return fondo.puede_redactar_informe(request.user, perfil) or jefatura_trabaja_el_fondo(request, fondo)
 
 
+def registra_fondo_historico(request, fondo):
+    """Quien registra como finalizado el fondo de una gestión ya terminada (con sus fechas
+    reales y los PDF firmados): el superusuario o el Director de la carrera; nadie su propio
+    fondo y el fondo del Director, solo el superusuario (como al revisarlo)."""
+    user = request.user
+    if fondo.pertenece_a(user):
+        return False
+    if fondo.es_de_director_de_su_carrera():
+        return user.is_superuser
+    return user.is_superuser or tiene_rol_en_carrera(request, 'director', fondo.carrera_id)
+
+
+def puede_registrar_historico(request, fondo):
+    """El botón "Registrar fondo finalizado": fondo en borrador de una gestión ya terminada y
+    quien puede registrarlo."""
+    return fondo.estado == 'borrador' and fondo.gestion_terminada() and registra_fondo_historico(request, fondo)
+
+
 def es_revisor_del_fondo(request, fondo):
     """Quien aprueba, observa, evalúa y finaliza: nadie su propio fondo; el del Director de
     la carrera, el superusuario; el resto, el Director (rol activo) de la carrera."""

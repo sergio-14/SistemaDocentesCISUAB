@@ -821,6 +821,16 @@ def documento_decanatura_informe_upload_path(instance, filename):
     )
 
 
+def pdf_fondo_firmado_upload_path(instance, filename):
+    """Ruta: fondos/historicos/docente_<id>/gestion_<año>/fondo_firmado_<id>.pdf"""
+    return f'fondos/historicos/docente_{instance.docente_id}/gestion_{instance.gestion}/fondo_firmado_{instance.pk}.pdf'
+
+
+def pdf_informe_firmado_upload_path(instance, filename):
+    """Ruta: fondos/historicos/docente_<id>/gestion_<año>/informe_firmado_<id>.pdf"""
+    return f'fondos/historicos/docente_{instance.docente_id}/gestion_{instance.gestion}/informe_firmado_{instance.pk}.pdf'
+
+
 def usuarios_del_docente(docente):
     """Usuarios vinculados a la ficha de docente (directo o por su perfil)."""
     user_ids = {docente.user_id} if docente.user_id else set()
@@ -967,6 +977,20 @@ class FondoTiempo(models.Model):
         validators=[FileExtensionValidator(['pdf'])],
         help_text="Documento de la Decanatura sobre el informe final del fondo de un Director",
     )
+    # Registro histórico: fondo de una gestión ya terminada que se carga después, ya finalizado,
+    # con sus fechas reales (el plazo se mide con la presentación real) y los PDF firmados del
+    # fondo y del informe como evidencia.
+    registro_historico = models.BooleanField(
+        default=False, help_text="Fondo de una gestión pasada registrado como finalizado con sus fechas reales",
+    )
+    pdf_fondo_firmado = models.FileField(
+        upload_to=pdf_fondo_firmado_upload_path, null=True, blank=True,
+        validators=[FileExtensionValidator(['pdf'])], help_text="PDF firmado del fondo (registro histórico)",
+    )
+    pdf_informe_firmado = models.FileField(
+        upload_to=pdf_informe_firmado_upload_path, null=True, blank=True,
+        validators=[FileExtensionValidator(['pdf'])], help_text="PDF firmado del informe (registro histórico)",
+    )
     validado_por = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -1067,6 +1091,15 @@ class FondoTiempo(models.Model):
     def calendarios_de_la_gestion(self):
         """Calendarios académicos de la carrera del fondo en su gestión."""
         return CalendarioAcademico.objects.filter(carrera_id=self.carrera_id, gestion=self.gestion)
+
+    def fin_de_la_gestion(self):
+        """Fin del último calendario de la gestión del fondo en su carrera (None sin calendarios)."""
+        return self.calendarios_de_la_gestion().aggregate(fin=models.Max('fecha_fin'))['fin']
+
+    def gestion_terminada(self, hoy=None):
+        """True si la gestión del fondo ya terminó: tiene calendarios y el último ya cerró."""
+        fin = self.fin_de_la_gestion()
+        return bool(fin and fin < (hoy or timezone.localdate()))
 
     PLAZOS_PRESENTACION = (
         ('fecha_limite_programas_analiticos', 'programas analíticos'),
@@ -1362,7 +1395,10 @@ class FondoTiempo(models.Model):
             # Solo las transiciones del flujo: no se vuelve a borrador, observado o
             # rechazado desde cualquier estado.
             transicion_estado = (fondo_actual.estado, self.estado)
-            if self.estado != fondo_actual.estado and transicion_estado not in TRANSICIONES_ESTADO_PERMITIDAS:
+            # Registro histórico: el fondo de una gestión ya terminada pasa de borrador a
+            # finalizado de una vez, con sus fechas reales (acción registrar-historico).
+            historico = self.registro_historico and transicion_estado == ('borrador', 'finalizado')
+            if self.estado != fondo_actual.estado and transicion_estado not in TRANSICIONES_ESTADO_PERMITIDAS and not historico:
                 raise ValidationError({
                     'estado': (
                         f'Transición de estado no permitida: de "{fondo_actual.get_estado_display()}" '

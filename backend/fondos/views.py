@@ -2789,6 +2789,12 @@ class FondoTiempoViewSet(CarreraInactivaSoloLecturaMixin, viewsets.ModelViewSet)
                     status=status.HTTP_400_BAD_REQUEST,
                 )
         informe = fondo.informes.filter(tipo='parcial').order_by('-fecha_elaboracion').first()
+        if informe is None or not informe.cumplimiento:
+            # Evaluar y calificar sin informe siempre lo guardan: solo falta con datos alterados.
+            return Response(
+                {'error': 'El fondo no tiene un informe evaluado: evalúe el informe antes de finalizar.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         estado_anterior = fondo.estado
         # Al finalizar no queda ninguna observación pendiente; el chat queda de solo lectura.

@@ -81,6 +81,19 @@ class FlujoDelReglamentoTests(BaseFlujo):
         self.fondo.refresh_from_db()
         self.assertTrue(self.fondo.archivado)
 
+    # --- Finalizar sin informe guardado (solo con datos alterados) ------------------------
+
+    def test_finalizar_sin_informe_guardado_avisa_y_no_finaliza(self):
+        self._estado('informe_evaluado')
+        self.client.force_authenticate(self.director)
+
+        response = self.client.post(f'/api/fondos-tiempo/{self.fondo.pk}/finalizar/', {}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('no tiene un informe evaluado', response.data['error'])
+        self.fondo.refresh_from_db()
+        self.assertEqual(self.fondo.estado, 'informe_evaluado')
+
     # --- Art. 28: el informe no tiene fecha límite -----------------------------------------
 
     def test_el_informe_no_tiene_fecha_limite_ni_queda_fuera_de_plazo(self):
